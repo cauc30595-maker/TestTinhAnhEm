@@ -1,0 +1,795 @@
+<!DOCTYPE html>
+<html lang="vi">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <meta name="theme-color" content="#0b1020" />
+  <title>KeyVault — Glass Key Manager</title>
+  <style>
+    :root {
+      color-scheme: dark;
+      --bg: #080d1b;
+      --bg-2: #111a31;
+      --text: #f4f7ff;
+      --muted: #9ba8c4;
+      --muted-2: #74819e;
+      --glass: rgba(255,255,255,.075);
+      --glass-strong: rgba(255,255,255,.11);
+      --glass-border: rgba(255,255,255,.13);
+      --field: rgba(5,10,24,.36);
+      --accent: #9b8cff;
+      --accent-2: #65d6e8;
+      --green: #46d7a0;
+      --yellow: #ffc86a;
+      --red: #ff718a;
+      --shadow: 0 22px 70px rgba(0,0,0,.28);
+      --blur: 22px;
+      --radius-xl: 28px;
+      --radius-lg: 21px;
+      --radius-md: 15px;
+    }
+
+    body.light {
+      color-scheme: light;
+      --bg: #edf2ff;
+      --bg-2: #dfe8fb;
+      --text: #1c2740;
+      --muted: #65718c;
+      --muted-2: #8290aa;
+      --glass: rgba(255,255,255,.53);
+      --glass-strong: rgba(255,255,255,.72);
+      --glass-border: rgba(255,255,255,.74);
+      --field: rgba(255,255,255,.58);
+      --accent: #7161e8;
+      --accent-2: #1a9ab2;
+      --green: #159b70;
+      --yellow: #b87918;
+      --red: #d94d69;
+      --shadow: 0 22px 60px rgba(64,82,130,.13);
+    }
+
+    * { box-sizing: border-box; }
+    html { scroll-behavior: smooth; }
+    body {
+      margin: 0;
+      min-height: 100vh;
+      overflow-x: hidden;
+      color: var(--text);
+      background:
+        radial-gradient(ellipse at 13% 8%, rgba(121,103,255,.26), transparent 34%),
+        radial-gradient(ellipse at 90% 17%, rgba(54,203,220,.18), transparent 31%),
+        radial-gradient(ellipse at 74% 92%, rgba(171,99,255,.15), transparent 35%),
+        linear-gradient(145deg, var(--bg), var(--bg-2));
+      background-attachment: fixed;
+      font-family: -apple-system, BlinkMacSystemFont, "SF Pro Display", "Segoe UI", sans-serif;
+      transition: background .35s ease, color .25s ease;
+    }
+
+    body::before, body::after {
+      content: "";
+      position: fixed;
+      z-index: -1;
+      width: 320px;
+      height: 320px;
+      border-radius: 50%;
+      filter: blur(75px);
+      opacity: .22;
+      pointer-events: none;
+      animation: float 14s ease-in-out infinite alternate;
+    }
+    body::before { background: #8875ff; top: 22%; left: -180px; }
+    body::after { background: #42d6dc; right: -180px; bottom: 8%; animation-delay: -6s; }
+    @keyframes float { to { transform: translate(45px, -35px) scale(1.13); } }
+    @keyframes rise { from { opacity: 0; transform: translateY(12px) scale(.985); } to { opacity: 1; transform: translateY(0) scale(1); } }
+    @keyframes pulse { 50% { box-shadow: 0 0 0 6px rgba(255,200,106,.08); } }
+
+    button, input, textarea { font: inherit; }
+    button { color: inherit; }
+    .app-shell { width: min(1180px, calc(100% - 40px)); margin: 0 auto; padding: 26px 0 46px; }
+    .glass {
+      background: var(--glass);
+      border: 1px solid var(--glass-border);
+      box-shadow: var(--shadow), inset 0 1px 0 rgba(255,255,255,.08);
+      -webkit-backdrop-filter: blur(var(--blur));
+      backdrop-filter: blur(var(--blur));
+    }
+    .topbar {
+      display: flex; align-items: center; justify-content: space-between; gap: 18px;
+      padding: 13px 15px 13px 19px;
+      border-radius: 22px;
+      animation: rise .55s ease both;
+    }
+    .brand { display: flex; align-items: center; gap: 12px; min-width: 0; }
+    .brand-mark {
+      width: 43px; height: 43px; display: grid; place-items: center; flex: 0 0 auto;
+      border-radius: 15px; color: white; font-size: 20px; font-weight: 800;
+      background: linear-gradient(145deg, #a895ff, #5b78e9 55%, #47cad1);
+      box-shadow: 0 9px 24px rgba(111,107,239,.35);
+    }
+    .brand-name { font-weight: 800; font-size: 16px; letter-spacing: .4px; }
+    .brand-sub { color: var(--muted); font-size: 11px; margin-top: 3px; letter-spacing: 1.5px; text-transform: uppercase; }
+    .top-actions { display: flex; align-items: center; gap: 9px; }
+    .icon-btn, .soft-btn, .primary-btn, .danger-btn {
+      border: 1px solid var(--glass-border); cursor: pointer; transition: transform .18s ease, background .2s ease, border-color .2s ease, opacity .2s ease;
+      -webkit-tap-highlight-color: transparent;
+    }
+    .icon-btn:hover, .soft-btn:hover, .primary-btn:hover, .danger-btn:hover { transform: translateY(-2px); }
+    .icon-btn:active, .soft-btn:active, .primary-btn:active, .danger-btn:active { transform: scale(.97); }
+    .icon-btn { width: 43px; height: 43px; border-radius: 14px; background: var(--glass); display: grid; place-items: center; font-size: 17px; }
+    .soft-btn { padding: 11px 15px; border-radius: 14px; background: var(--glass); font-size: 13px; font-weight: 700; }
+    .primary-btn {
+      padding: 12px 18px; border: 0; border-radius: 14px; color: #fff; font-weight: 800; font-size: 13px;
+      background: linear-gradient(115deg, #8d7df6, #667de9 56%, #43b9cf);
+      box-shadow: 0 9px 24px rgba(109,112,235,.28);
+    }
+    .danger-btn { padding: 9px 12px; border-radius: 12px; background: rgba(255,113,138,.10); border-color: rgba(255,113,138,.23); color: var(--red); font-size: 12px; font-weight: 700; }
+    button:focus-visible, input:focus-visible, textarea:focus-visible { outline: 2px solid var(--accent-2); outline-offset: 3px; }
+
+    .hero { display: flex; justify-content: space-between; align-items: end; gap: 22px; padding: 44px 4px 25px; animation: rise .65s .05s ease both; }
+    .eyebrow { color: var(--accent-2); font-size: 11px; text-transform: uppercase; letter-spacing: 2px; font-weight: 800; margin-bottom: 10px; }
+    h1 { margin: 0; font-size: clamp(30px, 5vw, 47px); line-height: 1.06; letter-spacing: -1.8px; font-weight: 850; }
+    .hero p { margin: 12px 0 0; color: var(--muted); max-width: 560px; font-size: 14px; line-height: 1.65; }
+    .hero-note { min-width: 180px; padding: 14px 17px; border-radius: 18px; text-align: right; }
+    .hero-note span { display: block; color: var(--muted); font-size: 11px; }
+    .hero-note strong { display: block; font-size: 17px; margin-top: 5px; letter-spacing: .3px; }
+
+    .stats-grid { display: grid; grid-template-columns: repeat(5, 1fr); gap: 12px; margin-bottom: 20px; animation: rise .7s .1s ease both; }
+    .stat-card { padding: 17px 17px 16px; min-height: 113px; border-radius: 21px; position: relative; overflow: hidden; }
+    .stat-card::after { content: ""; position: absolute; width: 85px; height: 85px; border-radius: 50%; right: -28px; top: -34px; background: var(--glow, rgba(155,140,255,.16)); filter: blur(4px); }
+    .stat-top { display: flex; align-items: center; justify-content: space-between; gap: 8px; position: relative; z-index: 1; }
+    .stat-label { font-size: 11px; color: var(--muted); font-weight: 650; }
+    .stat-icon { width: 27px; height: 27px; display: grid; place-items: center; border-radius: 9px; background: var(--glass-strong); font-size: 13px; }
+    .stat-value { position: relative; z-index: 1; display: block; font-size: 29px; font-weight: 850; letter-spacing: -1px; margin-top: 10px; font-variant-numeric: tabular-nums; }
+    .stat-foot { position: relative; z-index: 1; color: var(--muted-2); font-size: 10px; margin-top: 1px; }
+    .stat-card.active { --glow: rgba(70,215,160,.17); }
+    .stat-card.soon { --glow: rgba(255,200,106,.19); }
+    .stat-card.expired { --glow: rgba(255,113,138,.16); }
+    .stat-card.sends { --glow: rgba(101,214,232,.17); }
+
+    .main-grid { display: grid; grid-template-columns: minmax(0, 1fr) 315px; gap: 18px; align-items: start; }
+    .panel { border-radius: var(--radius-xl); padding: 20px; }
+    .list-panel { min-height: 440px; animation: rise .75s .15s ease both; }
+    .panel-head { display: flex; align-items: center; justify-content: space-between; gap: 12px; margin-bottom: 17px; }
+    .panel-title { margin: 0; font-size: 17px; font-weight: 800; letter-spacing: -.35px; }
+    .panel-subtitle { margin-top: 5px; color: var(--muted); font-size: 11px; }
+    .live-pill { display: inline-flex; align-items: center; gap: 7px; padding: 7px 10px; border: 1px solid rgba(70,215,160,.2); background: rgba(70,215,160,.08); color: var(--green); border-radius: 999px; font-size: 10px; font-weight: 800; white-space: nowrap; }
+    .live-dot { width: 6px; height: 6px; border-radius: 50%; background: currentColor; box-shadow: 0 0 0 4px rgba(70,215,160,.12); }
+    .toolbar { display: flex; align-items: center; gap: 10px; margin-bottom: 14px; }
+    .search-wrap { position: relative; flex: 1; min-width: 100px; }
+    .search-icon { position: absolute; left: 13px; top: 50%; transform: translateY(-50%); color: var(--muted); pointer-events: none; }
+    .search-input, .admin-textarea, .password-input {
+      width: 100%; border: 1px solid var(--glass-border); border-radius: 14px; background: var(--field); color: var(--text);
+      padding: 12px 13px; outline: none; transition: border-color .2s, box-shadow .2s;
+    }
+    .search-input { padding-left: 37px; font-size: 12px; }
+    .search-input::placeholder, .admin-textarea::placeholder, .password-input::placeholder { color: var(--muted-2); }
+    .search-input:focus, .admin-textarea:focus, .password-input:focus { border-color: var(--accent); box-shadow: 0 0 0 4px rgba(143,129,246,.10); }
+    .filter-row { display: flex; gap: 6px; flex-wrap: wrap; }
+    .filter-btn { padding: 9px 11px; border-radius: 11px; border: 1px solid transparent; background: transparent; color: var(--muted); cursor: pointer; font-size: 11px; font-weight: 750; transition: .2s; }
+    .filter-btn:hover { background: var(--glass); color: var(--text); }
+    .filter-btn.selected { color: var(--text); background: var(--glass-strong); border-color: var(--glass-border); box-shadow: inset 0 1px rgba(255,255,255,.08); }
+    .filter-count { opacity: .65; margin-left: 4px; font-variant-numeric: tabular-nums; }
+    .key-list { display: grid; gap: 10px; }
+    .key-card {
+      display: grid; grid-template-columns: minmax(0, 1fr) auto; gap: 14px; align-items: center;
+      padding: 15px 15px 14px; border-radius: 18px; border: 1px solid var(--glass-border);
+      background: linear-gradient(115deg, var(--glass-strong), rgba(255,255,255,.025));
+      animation: rise .3s ease both; transition: border-color .2s, transform .2s, background .2s;
+    }
+    .key-card:hover { transform: translateY(-2px); border-color: rgba(155,140,255,.35); }
+    .key-card.warning { border-color: rgba(255,200,106,.34); }
+    .key-card.critical { border-color: rgba(255,113,138,.38); }
+    .key-card.is-expired { opacity: .72; }
+    .key-main { min-width: 0; }
+    .key-line { display: flex; align-items: center; gap: 9px; min-width: 0; }
+    .key-code { display: block; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; font-family: ui-monospace, SFMono-Regular, Menlo, Consolas, monospace; font-size: 13px; font-weight: 750; letter-spacing: .2px; }
+    .status { flex: 0 0 auto; padding: 5px 8px; border-radius: 999px; font-size: 9px; text-transform: uppercase; letter-spacing: .5px; font-weight: 850; }
+    .status.active { color: var(--green); background: rgba(70,215,160,.11); }
+    .status.soon { color: var(--yellow); background: rgba(255,200,106,.12); }
+    .status.critical { color: var(--red); background: rgba(255,113,138,.12); }
+    .status.expired { color: var(--muted); background: rgba(140,150,175,.12); }
+    .key-meta { display: flex; flex-wrap: wrap; gap: 12px; margin-top: 9px; color: var(--muted); font-size: 10px; }
+    .key-meta span { display: inline-flex; align-items: center; gap: 5px; }
+    .key-meta b { color: var(--text); font-weight: 650; }
+    .countdown { color: var(--text) !important; font-size: 11px; font-weight: 800; font-variant-numeric: tabular-nums; }
+    .countdown.alert { color: var(--yellow) !important; }
+    .countdown.danger { color: var(--red) !important; }
+    .key-actions { display: flex; align-items: center; gap: 7px; }
+    .mini-btn { width: 35px; height: 35px; display: grid; place-items: center; border: 1px solid var(--glass-border); background: var(--glass); border-radius: 11px; cursor: pointer; color: var(--muted); font-size: 13px; transition: .18s; }
+    .mini-btn:hover { color: var(--text); border-color: var(--accent); background: var(--glass-strong); }
+    .empty-state { text-align: center; padding: 53px 15px; border-radius: 19px; border: 1px dashed var(--glass-border); color: var(--muted); }
+    .empty-icon { width: 52px; height: 52px; margin: 0 auto 13px; display: grid; place-items: center; border-radius: 17px; background: var(--glass-strong); font-size: 22px; }
+    .empty-state strong { display: block; color: var(--text); font-size: 13px; margin-bottom: 6px; }
+    .empty-state p { font-size: 11px; margin: 0; line-height: 1.6; }
+
+    .side-column { display: grid; gap: 16px; }
+    .admin-panel { display: none; animation: rise .35s ease both; }
+    .admin-panel.visible { display: block; }
+    .admin-head { display: flex; align-items: center; justify-content: space-between; gap: 10px; margin-bottom: 15px; }
+    .admin-badge { font-size: 9px; font-weight: 850; letter-spacing: 1px; color: var(--accent-2); background: rgba(101,214,232,.1); padding: 6px 8px; border-radius: 8px; }
+    .admin-textarea { resize: vertical; min-height: 130px; font-family: ui-monospace, monospace; font-size: 12px; line-height: 1.6; }
+    .field-label { display: block; font-size: 11px; color: var(--muted); font-weight: 700; margin: 14px 0 8px; }
+    .admin-help { color: var(--muted-2); font-size: 10px; line-height: 1.55; margin: 9px 0 14px; }
+    .send-btn { width: 100%; display: flex; align-items: center; justify-content: center; gap: 8px; }
+    .admin-tools { display: flex; gap: 8px; margin-top: 12px; }
+    .admin-tools button { flex: 1; }
+    .info-panel { padding: 18px; }
+    .info-title { font-size: 13px; font-weight: 800; margin: 0 0 12px; }
+    .info-row { display: flex; align-items: start; gap: 10px; margin: 11px 0; color: var(--muted); font-size: 11px; line-height: 1.5; }
+    .info-icon { width: 25px; height: 25px; display: grid; place-items: center; flex: 0 0 auto; border-radius: 9px; background: var(--glass-strong); color: var(--accent-2); }
+    .info-row b { color: var(--text); }
+    .footer { display: flex; align-items: center; justify-content: space-between; gap: 12px; color: var(--muted-2); font-size: 10px; padding: 19px 5px 0; }
+    .footer strong { color: var(--muted); font-weight: 700; }
+
+    .modal-backdrop { position: fixed; inset: 0; z-index: 20; display: none; place-items: center; padding: 20px; background: rgba(3,7,18,.56); -webkit-backdrop-filter: blur(10px); backdrop-filter: blur(10px); }
+    .modal-backdrop.open { display: grid; animation: fadeIn .2s ease both; }
+    @keyframes fadeIn { from { opacity: 0; } to { opacity: 1; } }
+    .modal { width: min(410px, 100%); padding: 24px; border-radius: 25px; transform-origin: center; animation: modalIn .28s cubic-bezier(.2,.8,.2,1) both; }
+    @keyframes modalIn { from { opacity: 0; transform: translateY(15px) scale(.96); } to { opacity: 1; transform: translateY(0) scale(1); } }
+    .modal-symbol { width: 48px; height: 48px; display: grid; place-items: center; border-radius: 16px; background: linear-gradient(145deg, rgba(155,140,255,.25), rgba(101,214,232,.18)); font-size: 21px; margin-bottom: 16px; }
+    .modal h2 { margin: 0; font-size: 20px; letter-spacing: -.5px; }
+    .modal p { margin: 8px 0 18px; color: var(--muted); font-size: 12px; line-height: 1.6; }
+    .modal-actions { display: flex; gap: 9px; margin-top: 15px; }
+    .modal-actions button { flex: 1; }
+    .modal-error { display: none; color: var(--red); font-size: 11px; margin-top: 9px; }
+    .modal-error.show { display: block; }
+    .toast {
+      position: fixed; z-index: 30; left: 50%; bottom: 25px; transform: translate(-50%, 15px);
+      opacity: 0; pointer-events: none; padding: 12px 17px; border: 1px solid var(--glass-border); border-radius: 14px;
+      background: var(--glass-strong); color: var(--text); box-shadow: var(--shadow); -webkit-backdrop-filter: blur(20px); backdrop-filter: blur(20px);
+      font-size: 12px; font-weight: 700; transition: .25s ease; white-space: nowrap; max-width: calc(100% - 30px); overflow: hidden; text-overflow: ellipsis;
+    }
+    .toast.show { opacity: 1; transform: translate(-50%, 0); }
+    .hidden { display: none !important; }
+
+    @media (max-width: 980px) {
+      .stats-grid { grid-template-columns: repeat(3, 1fr); }
+      .main-grid { grid-template-columns: minmax(0, 1fr) 285px; }
+    }
+    @media (max-width: 760px) {
+      .app-shell { width: min(100% - 26px, 600px); padding-top: 13px; }
+      .topbar { padding: 11px; border-radius: 18px; }
+      .brand-mark { width: 39px; height: 39px; }
+      .login-label { display: none; }
+      .hero { padding: 34px 2px 21px; align-items: start; }
+      .hero-note { display: none; }
+      .stats-grid { grid-template-columns: repeat(2, 1fr); gap: 9px; }
+      .stat-card { min-height: 100px; padding: 14px; }
+      .stat-value { font-size: 26px; }
+      .main-grid { grid-template-columns: 1fr; }
+      .side-column { grid-row: auto; }
+      .panel { padding: 16px; border-radius: 23px; }
+      .toolbar { flex-wrap: wrap; }
+      .search-wrap { flex-basis: 100%; }
+      .filter-row { width: 100%; overflow-x: auto; flex-wrap: nowrap; padding-bottom: 2px; }
+      .filter-btn { white-space: nowrap; }
+      .key-card { padding: 13px 12px; gap: 8px; }
+      .key-meta { gap: 8px; }
+      .footer { flex-direction: column; text-align: center; }
+    }
+    @media (max-width: 390px) {
+      .brand-sub { font-size: 9px; letter-spacing: 1px; }
+      .soft-btn { padding: 10px 11px; }
+      h1 { font-size: 31px; }
+      .key-card { grid-template-columns: minmax(0, 1fr); }
+      .key-actions { justify-content: flex-end; }
+    }
+    @media (prefers-reduced-motion: reduce) {
+      *, *::before, *::after { scroll-behavior: auto !important; animation-duration: .01ms !important; animation-iteration-count: 1 !important; transition-duration: .01ms !important; }
+    }
+  </style>
+</head>
+<body>
+  <div class="app-shell">
+    <header class="topbar glass">
+      <div class="brand">
+        <div class="brand-mark">K</div>
+        <div>
+          <div class="brand-name">KeyVault</div>
+          <div class="brand-sub">Glass Key Manager</div>
+        </div>
+      </div>
+      <div class="top-actions">
+        <button class="icon-btn" id="themeToggle" type="button" aria-label="Đổi giao diện" title="Đổi giao diện">☼</button>
+        <button class="soft-btn" id="adminLoginBtn" type="button">♙ <span class="login-label">Đăng nhập Chủ</span></button>
+        <button class="soft-btn hidden" id="adminLogoutBtn" type="button">↪ Đăng xuất</button>
+      </div>
+    </header>
+
+    <section class="hero">
+      <div>
+        <div class="eyebrow">✦ Quản lý quyền truy cập</div>
+        <h1>Key, rõ ràng.<br><span style="background:linear-gradient(100deg,#a998ff,#69d8e4);background-clip:text;-webkit-background-clip:text;color:transparent">Thời gian, chính xác.</span></h1>
+        <p>Theo dõi key đang hoạt động, thời hạn còn lại và lịch sử hết hạn trong một không gian gọn gàng.</p>
+      </div>
+      <div class="hero-note glass">
+        <span>Thời hạn mỗi key</span>
+        <strong>46 giờ · 1 ngày 22 giờ</strong>
+      </div>
+    </section>
+
+    <section class="stats-grid" aria-label="Thống kê">
+      <article class="stat-card glass">
+        <div class="stat-top"><span class="stat-label">Tổng số key</span><span class="stat-icon">⌘</span></div>
+        <strong class="stat-value" id="statTotal">0</strong><div class="stat-foot">Toàn bộ lịch sử</div>
+      </article>
+      <article class="stat-card active glass">
+        <div class="stat-top"><span class="stat-label">Đang hoạt động</span><span class="stat-icon">✓</span></div>
+        <strong class="stat-value" id="statActive">0</strong><div class="stat-foot">Chưa hết hạn</div>
+      </article>
+      <article class="stat-card soon glass">
+        <div class="stat-top"><span class="stat-label">Sắp hết hạn</span><span class="stat-icon">◷</span></div>
+        <strong class="stat-value" id="statSoon">0</strong><div class="stat-foot">Còn dưới 3 giờ</div>
+      </article>
+      <article class="stat-card expired glass">
+        <div class="stat-top"><span class="stat-label">Đã hết hạn</span><span class="stat-icon">⌁</span></div>
+        <strong class="stat-value" id="statExpired">0</strong><div class="stat-foot">Được giữ trong lịch sử</div>
+      </article>
+      <article class="stat-card sends glass">
+        <div class="stat-top"><span class="stat-label">Lượt gửi của Chủ</span><span class="stat-icon">↗</span></div>
+        <strong class="stat-value" id="statSends">0</strong><div class="stat-foot">Số lần gửi thành công</div>
+      </article>
+    </section>
+
+    <main class="main-grid">
+      <section class="panel list-panel glass">
+        <div class="panel-head">
+          <div>
+            <h2 class="panel-title">Danh sách key</h2>
+            <div class="panel-subtitle">Key gần hết hạn sẽ được ưu tiên hiển thị trước</div>
+          </div>
+          <div class="live-pill"><span class="live-dot"></span> LIVE</div>
+        </div>
+        <div class="toolbar">
+          <div class="search-wrap">
+            <span class="search-icon">⌕</span>
+            <input class="search-input" id="searchInput" type="search" placeholder="Tìm kiếm key..." autocomplete="off" />
+          </div>
+          <div class="filter-row" id="filterRow">
+            <button class="filter-btn selected" data-filter="all" type="button">Tất cả <span class="filter-count" id="countAll">0</span></button>
+            <button class="filter-btn" data-filter="active" type="button">Hoạt động <span class="filter-count" id="countActive">0</span></button>
+            <button class="filter-btn" data-filter="soon" type="button">Sắp hết hạn <span class="filter-count" id="countSoon">0</span></button>
+            <button class="filter-btn" data-filter="expired" type="button">Hết hạn <span class="filter-count" id="countExpired">0</span></button>
+          </div>
+        </div>
+        <div class="key-list" id="keyList" aria-live="polite"></div>
+      </section>
+
+      <aside class="side-column">
+        <section class="panel admin-panel glass" id="adminPanel">
+          <div class="admin-head">
+            <div>
+              <h2 class="panel-title">Bảng điều khiển</h2>
+              <div class="panel-subtitle">Quyền quản trị đã mở khóa</div>
+            </div>
+            <span class="admin-badge">ADMIN</span>
+          </div>
+          <form id="sendForm">
+            <label class="field-label" for="keysInput">Danh sách key</label>
+            <textarea class="admin-textarea" id="keysInput" placeholder="Nhập hoặc dán key tại đây&#10;Mỗi dòng là một key riêng..." spellcheck="false"></textarea>
+            <p class="admin-help">Mỗi dòng tạo một key mới. Thời hạn 46 giờ được tính riêng từ thời điểm gửi. Key trùng sẽ được bỏ qua.</p>
+            <button class="primary-btn send-btn" type="submit">＋ Gửi key</button>
+          </form>
+          <div class="admin-tools">
+            <button class="soft-btn" id="cleanupExpiredBtn" type="button">Dọn key hết hạn</button>
+          </div>
+          <p class="admin-help" style="margin-bottom:0">Thao tác dọn dẹp sẽ xóa vĩnh viễn các key hết hạn khỏi lịch sử trên trình duyệt này.</p>
+        </section>
+
+        <section class="panel info-panel glass">
+          <h3 class="info-title">Thông tin hệ thống</h3>
+          <div class="info-row"><span class="info-icon">◷</span><span><b>Thời hạn cố định</b><br>46 giờ kể từ lúc Chủ gửi key.</span></div>
+          <div class="info-row"><span class="info-icon">↻</span><span><b>Tự động cập nhật</b><br>Đồng hồ chạy theo thời gian thực, kể cả khi đóng trình duyệt.</span></div>
+          <div class="info-row"><span class="info-icon">▤</span><span><b>Lưu trữ cục bộ</b><br>Dữ liệu được lưu trên trình duyệt bằng localStorage.</span></div>
+          <div class="info-row"><span class="info-icon">⌑</span><span><b>Ưu tiên xử lý</b><br>Key còn ít thời gian nhất nằm ở đầu danh sách.</span></div>
+        </section>
+      </aside>
+    </main>
+
+    <footer class="footer">
+      <span><strong>KeyVault</strong> · Glass interface</span>
+      <span>Dữ liệu cập nhật: <strong id="lastUpdated">--:--:--</strong></span>
+    </footer>
+  </div>
+
+  <div class="modal-backdrop" id="loginModal" role="dialog" aria-modal="true" aria-labelledby="loginTitle">
+    <div class="modal glass">
+      <div class="modal-symbol">⌑</div>
+      <h2 id="loginTitle">Đăng nhập Chủ</h2>
+      <p>Nhập mật khẩu quản trị để mở khóa chức năng gửi và quản lý key.</p>
+      <form id="loginForm">
+        <label class="field-label" for="passwordInput">Mật khẩu Chủ</label>
+        <input class="password-input" id="passwordInput" type="password" placeholder="Nhập mật khẩu..." autocomplete="current-password" required />
+        <div class="modal-error" id="loginError">Mật khẩu chưa chính xác. Vui lòng thử lại.</div>
+        <div class="modal-actions">
+          <button class="soft-btn" id="cancelLoginBtn" type="button">Hủy</button>
+          <button class="primary-btn" type="submit">Mở khóa</button>
+        </div>
+      </form>
+    </div>
+  </div>
+
+  <div class="toast" id="toast" role="status" aria-live="polite"></div>
+
+  <script>
+    "use strict";
+
+    // ============================================================
+    // CẤU HÌNH NHANH: đổi mật khẩu Chủ tại dòng bên dưới.
+    // Lưu ý: mật khẩu trong HTML/JavaScript không phải bảo mật máy chủ.
+    // ============================================================
+    const ADMIN_PASSWORD = "admin123";
+    const KEY_DURATION_MS = 46 * 60 * 60 * 1000; // Chính xác 46 giờ
+    const SOON_THRESHOLD_MS = 3 * 60 * 60 * 1000; // Cảnh báo khi còn dưới 3 giờ
+    const STORAGE_KEY = "keyvault-glass-data-v1";
+
+    const $ = (selector) => document.querySelector(selector);
+    const keyList = $("#keyList");
+    const toastEl = $("#toast");
+    let activeFilter = "all";
+    let isAdmin = false;
+    let toastTimer = null;
+
+    // Đọc dữ liệu đã lưu; nếu dữ liệu bị lỗi thì khởi tạo an toàn.
+    function loadData() {
+      try {
+        const raw = localStorage.getItem(STORAGE_KEY);
+        if (!raw) return { keys: [], sendCount: 0, theme: "dark" };
+        const parsed = JSON.parse(raw);
+        return {
+          keys: Array.isArray(parsed.keys) ? parsed.keys.filter(k =>
+            k && typeof k.value === "string" &&
+            Number.isFinite(k.createdAt) && Number.isFinite(k.expiresAt)
+          ) : [],
+          sendCount: Number.isFinite(parsed.sendCount) ? Math.max(0, parsed.sendCount) : 0,
+          theme: parsed.theme === "light" ? "light" : "dark"
+        };
+      } catch (error) {
+        console.warn("Không thể đọc dữ liệu KeyVault:", error);
+        return { keys: [], sendCount: 0, theme: "dark" };
+      }
+    }
+
+    let data = loadData();
+
+    function saveData() {
+      try {
+        localStorage.setItem(STORAGE_KEY, JSON.stringify(data));
+      } catch (error) {
+        console.error("Không thể lưu dữ liệu:", error);
+        showToast("Không thể lưu dữ liệu. Hãy kiểm tra dung lượng trình duyệt.");
+      }
+    }
+
+    function makeId() {
+      if (window.crypto && typeof window.crypto.randomUUID === "function") {
+        return window.crypto.randomUUID();
+      }
+      return `${Date.now()}-${Math.random().toString(16).slice(2)}`;
+    }
+
+    function getKeyState(key, now = Date.now()) {
+      const remaining = key.expiresAt - now;
+      if (remaining <= 0) return "expired";
+      if (remaining <= 60 * 60 * 1000) return "critical"; // Dưới 1 giờ
+      if (remaining <= SOON_THRESHOLD_MS) return "soon"; // Dưới 3 giờ
+      return "active";
+    }
+
+    function formatRemaining(ms) {
+      if (ms <= 0) return "00 ngày · 00:00:00";
+      const totalSeconds = Math.floor(ms / 1000);
+      const days = Math.floor(totalSeconds / 86400);
+      const hours = Math.floor((totalSeconds % 86400) / 3600);
+      const minutes = Math.floor((totalSeconds % 3600) / 60);
+      const seconds = totalSeconds % 60;
+      return `${String(days).padStart(2, "0")} ngày · ${String(hours).padStart(2, "0")}:${String(minutes).padStart(2, "0")}:${String(seconds).padStart(2, "0")}`;
+    }
+
+    function formatDate(timestamp) {
+      return new Intl.DateTimeFormat("vi-VN", {
+        day: "2-digit", month: "2-digit", year: "numeric",
+        hour: "2-digit", minute: "2-digit"
+      }).format(new Date(timestamp));
+    }
+
+    function escapeHtml(value) {
+      return String(value).replace(/[&<>"']/g, char => ({
+        "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;"
+      })[char]);
+    }
+
+    function showToast(message) {
+      toastEl.textContent = message;
+      toastEl.classList.add("show");
+      clearTimeout(toastTimer);
+      toastTimer = setTimeout(() => toastEl.classList.remove("show"), 2600);
+    }
+
+    function getCounts(now = Date.now()) {
+      let active = 0, soon = 0, expired = 0;
+      for (const key of data.keys) {
+        const state = getKeyState(key, now);
+        if (state === "expired") expired++;
+        else {
+          active++;
+          if (state === "soon" || state === "critical") soon++;
+        }
+      }
+      return { total: data.keys.length, active, soon, expired, sends: data.sendCount };
+    }
+
+    function updateStats(now) {
+      const counts = getCounts(now);
+      $("#statTotal").textContent = counts.total;
+      $("#statActive").textContent = counts.active;
+      $("#statSoon").textContent = counts.soon;
+      $("#statExpired").textContent = counts.expired;
+      $("#statSends").textContent = counts.sends;
+      $("#countAll").textContent = counts.total;
+      $("#countActive").textContent = counts.active;
+      $("#countSoon").textContent = counts.soon;
+      $("#countExpired").textContent = counts.expired;
+    }
+
+    function renderKeys(now = Date.now()) {
+      updateStats(now);
+      const query = $("#searchInput").value.trim().toLocaleLowerCase("vi");
+      const sorted = [...data.keys].sort((a, b) => {
+        const aState = getKeyState(a, now);
+        const bState = getKeyState(b, now);
+        const aExpired = aState === "expired";
+        const bExpired = bState === "expired";
+        if (aExpired !== bExpired) return aExpired ? 1 : -1;
+        if (!aExpired) return a.expiresAt - b.expiresAt; // Ít thời gian nhất lên trước
+        return b.expiresAt - a.expiresAt; // Lịch sử hết hạn mới hơn ở trước
+      });
+
+      const filtered = sorted.filter(key => {
+        const state = getKeyState(key, now);
+        const matchesFilter =
+          activeFilter === "all" ||
+          (activeFilter === "active" && state !== "expired") ||
+          (activeFilter === "soon" && (state === "soon" || state === "critical")) ||
+          (activeFilter === "expired" && state === "expired");
+        return matchesFilter && key.value.toLocaleLowerCase("vi").includes(query);
+      });
+
+      if (filtered.length === 0) {
+        const hasAny = data.keys.length > 0;
+        keyList.innerHTML = `
+          <div class="empty-state">
+            <div class="empty-icon">${hasAny ? "⌕" : "⌘"}</div>
+            <strong>${hasAny ? "Không tìm thấy key phù hợp" : "Chưa có key nào"}</strong>
+            <p>${hasAny ? "Thử đổi từ khóa hoặc bộ lọc." : (isAdmin ? "Nhập key ở bảng điều khiển để bắt đầu." : "Danh sách key sẽ xuất hiện tại đây khi Chủ gửi key.")}</p>
+          </div>`;
+        return;
+      }
+
+      keyList.innerHTML = filtered.map((key, index) => {
+        const state = getKeyState(key, now);
+        const expired = state === "expired";
+        const badge = state === "critical"
+          ? '<span class="status critical">Dưới 1 giờ</span>'
+          : state === "soon"
+            ? '<span class="status soon">Sắp hết hạn</span>'
+            : expired
+              ? '<span class="status expired">Hết hạn</span>'
+              : '<span class="status active">Hoạt động</span>';
+        const cardClass = state === "critical" ? "critical" : state === "soon" ? "warning" : expired ? "is-expired" : "";
+        const countdownClass = state === "critical" ? "danger" : state === "soon" ? "alert" : "";
+        const timeText = expired ? "Đã hết hạn" : formatRemaining(key.expiresAt - now);
+        return `
+          <article class="key-card ${cardClass}" data-id="${escapeHtml(key.id)}" style="animation-delay:${Math.min(index * 25, 200)}ms">
+            <div class="key-main">
+              <div class="key-line">
+                <span class="key-code" title="${escapeHtml(key.value)}">${escapeHtml(key.value)}</span>
+                ${badge}
+              </div>
+              <div class="key-meta">
+                <span>◷ <b class="countdown ${countdownClass}">${timeText}</b></span>
+                <span>Gửi: ${formatDate(key.createdAt)}</span>
+                <span>Hạn: ${formatDate(key.expiresAt)}</span>
+              </div>
+            </div>
+            <div class="key-actions">
+              <button class="mini-btn copy-btn" type="button" title="Sao chép key" aria-label="Sao chép key" data-action="copy" data-id="${escapeHtml(key.id)}">▢</button>
+              ${isAdmin ? `<button class="mini-btn delete-btn" type="button" title="Xóa key" aria-label="Xóa key" data-action="delete" data-id="${escapeHtml(key.id)}">×</button>` : ""}
+            </div>
+          </article>`;
+      }).join("");
+    }
+
+    function setTheme(theme) {
+      data.theme = theme;
+      document.body.classList.toggle("light", theme === "light");
+      $("#themeToggle").textContent = theme === "light" ? "☾" : "☼";
+      $("#themeToggle").title = theme === "light" ? "Chuyển sang Dark Glass" : "Chuyển sang Light Glass";
+      saveData();
+    }
+
+    function setAdminMode(enabled) {
+      isAdmin = enabled;
+      $("#adminPanel").classList.toggle("visible", enabled);
+      $("#adminLoginBtn").classList.toggle("hidden", enabled);
+      $("#adminLogoutBtn").classList.toggle("hidden", !enabled);
+      renderKeys();
+    }
+
+    function openLogin() {
+      $("#loginModal").classList.add("open");
+      $("#passwordInput").value = "";
+      $("#loginError").classList.remove("show");
+      setTimeout(() => $("#passwordInput").focus(), 80);
+    }
+    function closeLogin() {
+      $("#loginModal").classList.remove("open");
+      $("#passwordInput").value = "";
+    }
+
+    $("#themeToggle").addEventListener("click", () => setTheme(data.theme === "dark" ? "light" : "dark"));
+    $("#adminLoginBtn").addEventListener("click", openLogin);
+    $("#adminLogoutBtn").addEventListener("click", () => {
+      setAdminMode(false);
+      $("#keysInput").value = "";
+      showToast("Đã đăng xuất khỏi chế độ Chủ.");
+    });
+    $("#cancelLoginBtn").addEventListener("click", closeLogin);
+    $("#loginModal").addEventListener("click", event => {
+      if (event.target === $("#loginModal")) closeLogin();
+    });
+    document.addEventListener("keydown", event => {
+      if (event.key === "Escape") closeLogin();
+    });
+
+    $("#loginForm").addEventListener("submit", event => {
+      event.preventDefault();
+      if ($("#passwordInput").value === ADMIN_PASSWORD) {
+        closeLogin();
+        setAdminMode(true);
+        showToast("Đăng nhập thành công. Bảng điều khiển đã mở.");
+      } else {
+        $("#loginError").classList.add("show");
+        $("#passwordInput").select();
+      }
+    });
+
+    $("#sendForm").addEventListener("submit", event => {
+      event.preventDefault();
+      if (!isAdmin) return;
+
+      const rawLines = $("#keysInput").value.split(/\r?\n/).map(line => line.trim()).filter(Boolean);
+      if (rawLines.length === 0) {
+        showToast("Hãy nhập ít nhất một key.");
+        $("#keysInput").focus();
+        return;
+      }
+
+      const existing = new Set(data.keys.map(key => key.value.toLocaleLowerCase("vi")));
+      const seenInBatch = new Set();
+      const uniqueLines = [];
+      let duplicateCount = 0;
+
+      for (const value of rawLines) {
+        const normalized = value.toLocaleLowerCase("vi");
+        if (existing.has(normalized) || seenInBatch.has(normalized)) {
+          duplicateCount++;
+          continue;
+        }
+        seenInBatch.add(normalized);
+        uniqueLines.push(value);
+      }
+
+      if (uniqueLines.length === 0) {
+        showToast("Không có key mới. Các key đều đã tồn tại.");
+        return;
+      }
+
+      // Mỗi key có timestamp riêng và thời hạn chính xác 46 giờ.
+      const createdAt = Date.now();
+      for (const value of uniqueLines) {
+        data.keys.push({
+          id: makeId(),
+          value,
+          createdAt,
+          expiresAt: createdAt + KEY_DURATION_MS
+        });
+      }
+
+      // Bộ đếm tăng 1 cho mỗi lần gửi thành công (một lần submit/batch).
+      data.sendCount += 1;
+      saveData();
+      $("#keysInput").value = "";
+      activeFilter = "all";
+      document.querySelectorAll(".filter-btn").forEach(button =>
+        button.classList.toggle("selected", button.dataset.filter === "all")
+      );
+      renderKeys();
+      const suffix = duplicateCount ? ` · bỏ qua ${duplicateCount} key trùng` : "";
+      showToast(`Đã gửi ${uniqueLines.length} key thành công${suffix}.`);
+    });
+
+    $("#filterRow").addEventListener("click", event => {
+      const button = event.target.closest("[data-filter]");
+      if (!button) return;
+      activeFilter = button.dataset.filter;
+      document.querySelectorAll(".filter-btn").forEach(item =>
+        item.classList.toggle("selected", item === button)
+      );
+      renderKeys();
+    });
+
+    $("#searchInput").addEventListener("input", () => renderKeys());
+
+    keyList.addEventListener("click", async event => {
+      const button = event.target.closest("[data-action]");
+      if (!button) return;
+      const key = data.keys.find(item => item.id === button.dataset.id);
+      if (!key) return;
+
+      if (button.dataset.action === "copy") {
+        try {
+          await navigator.clipboard.writeText(key.value);
+          showToast("Đã sao chép key.");
+        } catch (error) {
+          // Fallback cho trình duyệt mở file trực tiếp không cấp quyền clipboard.
+          const temporary = document.createElement("textarea");
+          temporary.value = key.value;
+          temporary.style.position = "fixed";
+          temporary.style.opacity = "0";
+          document.body.appendChild(temporary);
+          temporary.select();
+          try {
+            document.execCommand("copy");
+            showToast("Đã sao chép key.");
+          } catch {
+            showToast("Không thể tự sao chép. Hãy chọn và sao chép key thủ công.");
+          }
+          temporary.remove();
+        }
+      }
+
+      if (button.dataset.action === "delete" && isAdmin) {
+        const confirmed = window.confirm(`Xóa key "${key.value}" khỏi lịch sử?`);
+        if (!confirmed) return;
+        data.keys = data.keys.filter(item => item.id !== key.id);
+        saveData();
+        renderKeys();
+        showToast("Đã xóa key khỏi lịch sử.");
+      }
+    });
+
+    $("#cleanupExpiredBtn").addEventListener("click", () => {
+      if (!isAdmin) return;
+      const expiredCount = data.keys.filter(key => getKeyState(key) === "expired").length;
+      if (expiredCount === 0) {
+        showToast("Không có key hết hạn để dọn dẹp.");
+        return;
+      }
+      if (!window.confirm(`Xóa vĩnh viễn ${expiredCount} key đã hết hạn?`)) return;
+      data.keys = data.keys.filter(key => getKeyState(key) !== "expired");
+      saveData();
+      renderKeys();
+      showToast(`Đã dọn ${expiredCount} key hết hạn.`);
+    });
+
+    // Khởi tạo giao diện và bộ đếm mỗi giây.
+    setTheme(data.theme);
+    renderKeys();
+    function tick() {
+      const now = Date.now();
+      renderKeys(now);
+      $("#lastUpdated").textContent = new Intl.DateTimeFormat("vi-VN", {
+        hour: "2-digit", minute: "2-digit", second: "2-digit"
+      }).format(new Date(now));
+    }
+    tick();
+    setInterval(tick, 1000);
+
+    // Đồng bộ lại trạng thái hiển thị khi người dùng quay lại tab.
+    document.addEventListener("visibilitychange", () => {
+      if (!document.hidden) tick();
+    });
+  </script>
+</body>
+</html>
